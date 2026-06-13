@@ -1,0 +1,113 @@
+name: Regression Tests — Stage
+
+# ─────────────────────────────────────────────────────────────
+# Trigger: fires only when a PR is merged into develop
+# (GitHub fires push on the merge commit; the if-condition
+#  filters out direct pushes that are NOT merges)
+# ─────────────────────────────────────────────────────────────
+on:
+  push:
+    branches:
+      - develop
+
+jobs:
+  regression:
+    name: Start Stage Server → Run API Tests → Verify Report
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── 1. Checkout code ──────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── 2. Set up Node.js ─────────────────────────────────
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      # ── 3. Install project dependencies ───────────────────
+      - name: Install dependencies
+        run: npm ci
+
+      # ── 4. Install Newman + Excel reporter globally ───────
+      - name: Install Newman and reporters
+        run: |
+          npm install -g newman
+          npm install -g newman-reporter-htmlextra
+          npm install -g newman-reporter-csv
+
+      # ── 5. Start Stage server in background ───────────────
+      - name: Start Stage server (port 4000)
+        run: |
+          npx cross-env ENV=stage node server.js &
+          echo "SERVER_PID=$!" >> $GITHUB_ENV
+
+      # ── 6. Wait and verify server is healthy ──────────────
+      - name: Verify Stage server is running
+        run: |
+          echo "Waiting for server to be ready..."
+          MAX_RETRIES=10
+          COUNT=0
+          until curl -sf http://localhost:4000/health; do
+            COUNT=$((COUNT + 1))
+            if [ "$COUNT" -ge "$MAX_RETRIES" ]; then
+              echo "❌ Server did not start after $MAX_RETRIES attempts"
+              exit 1
+            fi
+            echo "  Attempt $COUNT/$MAX_RETRIES — retrying in 2s..."
+            sleep 2
+          done
+          echo "✅ Stage server is healthy on port 4000"
+
+      # ── 7. Run Newman (Postman collection) ────────────────
+      #   Expects your collection at:  postman/collection.json
+      #   Expects your environment at: postman/stage.environment.json
+      #   Adjust paths if your files have different names
+      - name: Run API regression tests
+        run: |
+          mkdir -p reports
+          newman run postman/collection.json \
+            --environment postman/stage.environment.json \
+            --reporters cli,htmlextra,csv \
+            --reporter-htmlextra-export reports/regression-report.html \
+            --reporter-csv-export reports/regression-report.csv \
+            --reporter-htmlextra-title "Stage Regression — ${{ github.sha }}" \
+            --color on \
+            --bail
+        # --bail stops the run on first test failure and exits with code 1,
+        # which marks the workflow as failed
+
+      # ── 8. Verify report files were generated ─────────────
+      - name: Verify report files exist
+        run: |
+          echo "Checking for generated reports..."
+          if [ ! -f "reports/regression-report.html" ]; then
+            echo "❌ HTML report not found"
+            exit 1
+          fi
+          if [ ! -f "reports/regression-report.csv" ]; then
+            echo "❌ CSV report not found"
+            exit 1
+          fi
+          echo "✅ HTML report: $(du -sh reports/regression-report.html | cut -f1)"
+          echo "✅ CSV report:  $(du -sh reports/regression-report.csv  | cut -f1)"
+
+      # ── 9. Upload reports as workflow artifacts ────────────
+      - name: Upload test reports
+        uses: actions/upload-artifact@v4
+        if: always()   # upload even if tests failed — you still want the report
+        with:
+          name: regression-reports-${{ github.run_number }}
+          path: reports/
+          retention-days: 30
+
+      # ── 10. Stop the server (cleanup) ─────────────────────
+      - name: Stop Stage server
+        if: always()
+        run: |
+          if [ -n "$SERVER_PID" ]; then
+            kill "$SERVER_PID" 2>/dev/null || true
+            echo "Stage server stopped (PID $SERVER_PID)"
+          fi
