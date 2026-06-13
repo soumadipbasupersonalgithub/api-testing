@@ -6,6 +6,7 @@
   "scripts": {
     "start:qa": "cross-env ENV=qa node server.js",
     "start:stage": "cross-env ENV=stage node server.js",
+    "test:stage:mcp": "node scripts/run-stage-mcp-tests.mjs",
     "stop:qa": "powershell -NoProfile -Command \"Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force }\"",
     "stop:stage": "powershell -NoProfile -Command \"Get-NetTCPConnection -LocalPort 4000 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force }\"",
     "stop:all": "npm run stop:qa && npm run stop:stage",
@@ -21,6 +22,7 @@
     "jsonwebtoken": "^9.0.3"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "cross-env": "^7.0.3"
   }
 }
