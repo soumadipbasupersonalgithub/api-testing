@@ -1,0 +1,497 @@
+{
+  "info": {
+    "_postman_id": "f1a2b3c4-d5e6-4789-9abc-100000000001",
+    "name": "Library API",
+    "description": "Postman collection for the Library API (Express).\n\nThis collection works against **two environments** that you switch via the environment selector:\n- **QA** — http://localhost:3000 (no auth enforced)\n- **Stage** — http://localhost:4000 (auth enforced)\n\nFolders:\n1. **No Auth** — open endpoints (root, health, public books CRUD).\n2. **Auth** — static Bearer token (`/api/members`), enforced in Stage.\n3. **JWT-auth** — `/api/auth/login` + JWT-protected books (ids 1 and 2 in Stage).\n\nThe **Login** request automatically captures the returned JWT into the active environment as `{{jwt}}`, so every other JWT-auth request can reuse it.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "protectedBookId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "openBookId",
+      "value": "3",
+      "type": "string"
+    },
+    {
+      "key": "memberId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "No Auth",
+      "description": "Endpoints that do not require any authentication in either environment.\n\nNote: in **Stage**, `GET /api/books` will hide books whose ids are in `PROTECTED_BOOK_IDS` (default 1, 2). Use the **JWT-auth** folder to see them.",
+      "item": [
+        {
+          "name": "Root - App info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": ["{{baseUrl}}"],
+              "path": [""]
+            },
+            "description": "Returns app name, env, and status. Open in both QA and Stage."
+          },
+          "response": []
+        },
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Returns `{ status, env, uptime }`. Open in both QA and Stage."
+          },
+          "response": []
+        },
+        {
+          "name": "List all books",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books"]
+            },
+            "description": "List books. In **Stage**, books whose id is in `PROTECTED_BOOK_IDS` are hidden when no JWT is sent. See the JWT-auth folder for the authenticated version."
+          },
+          "response": []
+        },
+        {
+          "name": "Get one book (open id)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/{{openBookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books", "{{openBookId}}"]
+            },
+            "description": "Use an id that is NOT in PROTECTED_BOOK_IDS (defaults to `3`, created via POST below). Works without auth in both envs."
+          },
+          "response": []
+        },
+        {
+          "name": "Create a book",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Capture the new book id into {{openBookId}} so following",
+                  "// requests can use it.",
+                  "try {",
+                  "  const data = pm.response.json();",
+                  "  if (data && data.data && data.data.id) {",
+                  "    pm.environment.set('openBookId', String(data.data.id));",
+                  "    console.log('Saved openBookId =', data.data.id);",
+                  "  }",
+                  "} catch (e) { /* ignore */ }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Node.js in Action\",\n  \"author\": \"Mike Cantelon\",\n  \"year\": 2017\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/books",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books"]
+            },
+            "description": "POST a new book. Always open (no auth). The test script stores the returned id in `{{openBookId}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Update a book (open id, PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Node.js in Action (2e)\",\n  \"author\": \"Mike Cantelon\",\n  \"year\": 2024\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/books/{{openBookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books", "{{openBookId}}"]
+            },
+            "description": "Full replace. Use an id that is NOT in PROTECTED_BOOK_IDS."
+          },
+          "response": []
+        },
+        {
+          "name": "Patch a book (open id)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"year\": 2025\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/books/{{openBookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books", "{{openBookId}}"]
+            },
+            "description": "Partial update of an open book."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete a book (open id)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/{{openBookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books", "{{openBookId}}"]
+            },
+            "description": "Delete an open book by id."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "Static **Bearer token** auth — used by `/api/members`.\n\nIn **Stage**, every request needs `Authorization: Bearer {{authToken}}` (default: `stage-bearer-token-abc123`).\n\nIn **QA**, the token is ignored (auth is not enforced), so the same requests work without setting `authToken`.\n\nThe folder-level auth below pulls the token from the active environment.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          { "key": "token", "value": "{{authToken}}", "type": "string" }
+        ]
+      },
+      "item": [
+        {
+          "name": "List all members",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/members",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "members"]
+            },
+            "description": "List members. In Stage: 401 without token, 403 with wrong token, 200 with correct token."
+          },
+          "response": []
+        },
+        {
+          "name": "Get one member",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/members/{{memberId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "members", "{{memberId}}"]
+            },
+            "description": "Fetch a single member by id (defaults to 1)."
+          },
+          "response": []
+        },
+        {
+          "name": "Create a member",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "try {",
+                  "  const data = pm.response.json();",
+                  "  if (data && data.data && data.data.id) {",
+                  "    pm.environment.set('memberId', String(data.data.id));",
+                  "    console.log('Saved memberId =', data.data.id);",
+                  "  }",
+                  "} catch (e) { /* ignore */ }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Grace Hopper\",\n  \"email\": \"grace@example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/members",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "members"]
+            },
+            "description": "Create a new member. Saves the new id into `{{memberId}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Update a member (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ada Lovelace\",\n  \"email\": \"ada@new.com\",\n  \"active\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/members/{{memberId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "members", "{{memberId}}"]
+            },
+            "description": "Full replace of a member."
+          },
+          "response": []
+        },
+        {
+          "name": "Patch a member",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/members/{{memberId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "members", "{{memberId}}"]
+            },
+            "description": "Partial update of a member."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete a member",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/members/{{memberId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "members", "{{memberId}}"]
+            },
+            "description": "Delete a member by id."
+          },
+          "response": []
+        },
+        {
+          "name": "(Negative) List members - no token",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/members",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "members"]
+            },
+            "description": "Sends no Authorization header. Stage: 401. QA: 200 (auth not enforced)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "JWT-auth",
+      "description": "JWT Bearer auth for protected books (`PROTECTED_BOOK_IDS`, default 1 and 2).\n\nIn **Stage**, these book ids require a valid JWT for `GET /:id`, `PUT`, `PATCH`, and `DELETE`. The list endpoint will hide them unless a JWT is sent.\n\nWorkflow:\n1. Run **Login** first — it auto-saves the issued JWT to `{{jwt}}` in the active environment.\n2. Every other request in this folder inherits the folder-level Bearer auth that reads `{{jwt}}`.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          { "key": "token", "value": "{{jwt}}", "type": "string" }
+        ]
+      },
+      "item": [
+        {
+          "name": "Login (get JWT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Capture the JWT into the active environment so every other",
+                  "// request in this folder can reuse it via {{jwt}}.",
+                  "pm.test('Login returns a token', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.token, 'response has token').to.be.a('string').and.not.empty;",
+                  "  pm.environment.set('jwt', data.token);",
+                  "  console.log('Saved jwt =', data.token.slice(0, 24) + '...');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{authUser}}\",\n  \"password\": \"{{authPass}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "POST credentials, receive a JWT. Auth on this request is `No Auth`. The Tests tab stores the returned `token` in `{{jwt}}`.\n\nExpected (200):\n```json\n{\n  \"env\": \"stage\",\n  \"token_type\": \"Bearer\",\n  \"expires_in\": \"1h\",\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\"\n}\n```"
+          },
+          "response": []
+        },
+        {
+          "name": "List books (authenticated - shows protected)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books"]
+            },
+            "description": "Same endpoint as the No-Auth list, but with the JWT attached. In Stage this returns `authenticated: true` and includes the protected books."
+          },
+          "response": []
+        },
+        {
+          "name": "Get protected book by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/{{protectedBookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books", "{{protectedBookId}}"]
+            },
+            "description": "Fetch a protected book. Defaults to id `1`. Stage: 200 with valid JWT, 401 without."
+          },
+          "response": []
+        },
+        {
+          "name": "Replace protected book (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Clean Code 2e\",\n  \"author\": \"Robert C. Martin\",\n  \"year\": 2024\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/books/{{protectedBookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books", "{{protectedBookId}}"]
+            },
+            "description": "Full replace of a protected book. Requires JWT in Stage."
+          },
+          "response": []
+        },
+        {
+          "name": "Patch protected book",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"year\": 2024\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/books/{{protectedBookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books", "{{protectedBookId}}"]
+            },
+            "description": "Partial update of a protected book. Requires JWT in Stage."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete protected book",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/{{protectedBookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books", "{{protectedBookId}}"]
+            },
+            "description": "Delete a protected book. Requires JWT in Stage."
+          },
+          "response": []
+        },
+        {
+          "name": "(Negative) Protected book - no JWT",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/{{protectedBookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books", "{{protectedBookId}}"]
+            },
+            "description": "Same protected URL with no Authorization. Stage: 401 Missing/malformed header. QA: 200 (JWT not enforced)."
+          },
+          "response": []
+        },
+        {
+          "name": "(Negative) Protected book - bad JWT",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "not.a.real.jwt", "type": "string" }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/books/{{protectedBookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "books", "{{protectedBookId}}"]
+            },
+            "description": "Sends a malformed JWT. Stage: 403 Invalid or expired token. QA: 200 (JWT not enforced)."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
