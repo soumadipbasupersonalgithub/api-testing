@@ -178,7 +178,7 @@ export async function generateExcelReport({ results, skipped, meta }) {
 
   // Note: exceljs doesn't support chart creation natively.
   // The chart data is in A18:B22 — users can add a pie chart in Excel.
-  summary.getCell("D11").value = "💡 Select A19:B22 → Insert → Pie Chart to visualise";
+  summary.getCell("D11").value = "Select A19:B22 → Insert → Pie Chart to visualise";
   summary.getCell("D11").font = { italic: true, color: { argb: "FF808080" } };
 
   // ═══════════════════════════════════════════════════════════════════
@@ -268,7 +268,7 @@ export async function generateExcelReport({ results, skipped, meta }) {
   });
 
   // Chart hint
-  breakdownSheet.getCell("G2").value = "💡 Select A1:D" + (stats.length + 1) + " → Insert → Bar Chart";
+  breakdownSheet.getCell("G2").value = "Select A1:D" + (stats.length + 1) + " → Insert → Bar Chart";
   breakdownSheet.getCell("G2").font = { italic: true, color: { argb: "FF808080" } };
 
   // ═══════════════════════════════════════════════════════════════════
